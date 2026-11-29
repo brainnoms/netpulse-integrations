@@ -89,6 +89,29 @@ node name in the SANs).
 Secret hygiene: the token never enters logs; API error bodies are truncated
 before logging and the k8s Status object does not echo credentials.
 
+## Topology display (server-side, one-time)
+
+An external row is drawn as a topology **node**, and a row with no attach
+evidence defaults to a wire straight to the gateway. On a host that already
+has its own fleet row, the rke2 row is a *logical facet* of that box — it
+does not own a cable. Pin it with the server's manual topology layer (admin
+session cookie, `attach` kind, issue gnacho/netpulse#142; a router-id target
+is valid when the row has no bridge MAC):
+
+```console
+curl -b "$JAR" -X POST "$NETPULSE_SERVER/api/topology/overrides" \
+  -H 'Content-Type: application/json' \
+  -d '{"mac":"rke2-legion","kind":"attach","parent":"gfiber-upstairs:lan"}'
+```
+
+`parent` is the router the host actually hangs off, optionally
+`<routerId>:<port>` to mirror the host's own attach point. The override
+outranks LLDP/FDB/device inference (link evidence shows `override` /
+"manual" in the graph) and lives in the server's database, so it survives
+pusher restarts and upgrades — but not a server reinstall. A true
+attach-to-host (facet) relation would remove the box from the physical graph
+altogether; that is the open ask in gnacho/netpulse-integrations#97.
+
 ## Build & test
 
 ```console
