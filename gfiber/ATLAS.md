@@ -24,8 +24,9 @@ client.
   and a speed-test pair. Billing/profile/support families are out of scope.
 - The router-local `/ubus` bus answers an **anonymous** login (empty creds on
   the zeros-sid) with **far more than `get_topology`** - see the ACL below.
-  WAN IP + up, firmware, uptime, per-interface ethernet **negotiated speed**,
-  all BSSIDs, radios, and the whole mesh map are free. `network.interface.dump`
+  WAN IP + up, firmware, uptime, per-interface ethernet **negotiated speed**
+  (extender LAN ports; the gateway info-block is radio-only - jack link NOT
+  readable there, corrected 2026-12-02), all BSSIDs, radios, and the whole mesh map are free. `network.interface.dump`
   (gateway/DNS/routes) still needs a privileged session, and that hunt is
   GFIBER-WANIP's (t_a086f3bc), not blocked by this atlas.
 - The census RPC we already call for attribution additionally carries
@@ -103,11 +104,11 @@ pairs) with live anonymous verdicts (paced probes, zero 500s):
 | `data_repo.webinfo.devices` | **0 OK** | `{lan, wan} × {up, ipv4-address[{address,mask}], ipv6-address[…]}` - **WAN IP + link-up on the free lane** |
 | `data_repo.webinfo.system` | **0 OK** | `{version 1.1.6, sn, uptime 1322128, lastACSInform}` |
 | `data_repo.webinfo.wireless` | **0 OK** | `wireless[]{band, enable, network, ssid, up}` |
-| `network.topology` | **0 OK** (13.7 KB) | mesh map keyed by **unit MAC** (all 3 units): `ip`, `hostname`, `ipv6[]`, `info{iface: {mac, medium_type WLAN2G/WLAN5G/WLAN6G/ETHER, **speed**}}` - gateway `eth2.speed="2500"` (negotiated jack link), extender LAN ports `2500`/`100`/`0`, every BSSID MAC incl. guest/mesh vaps |
+| `network.topology` | **0 OK** (13.7 KB) | mesh map keyed by **unit MAC** (all 3 units): `ip`, `hostname`, `ipv6[]`, `info{iface: {mac, medium_type WLAN2G/WLAN5G/WLAN6G/ETHER, **speed**}}` - extender LAN ports `2500`/`100`/`0`, every BSSID MAC incl. guest/mesh vaps. **CORRECTED 2026-12-02:** the gateway's info-block carries ONLY radio interfaces (ath0/1/2); the earlier `eth2.speed="2500" = negotiated jack link` reading was WRONG - eth2 is a LAN bridge member (router base MAC, mapdevice=true) and its 2500 was a LAN client's negotiated speed |
 | `data_repo.data_element.get` | **0 OK** (75 KB) | full WFA data-element repo (`RadioList[].BSSList[].STAList[]{LastDataUplinkRate, EstMACDataRateDownlink, …}`); heavy - deep-dive later |
 | `data_repo.webinfo.remoteGuiInfo` | **0 OK** | `{enable 0, username "assist", password "", port 55431, timeout 15}` |
 | `op-mode.get` | **0 OK** | `{}`-small |
-| `network.interface.dump` | **−32002 denied** | the WAN gateway/DNS/routes/stats truth; needs privileged sid |
+| `network.interface.dump` | **no data on anon lane**: first pass logged −32002; re-probe 2026-12-02 answered −32601 Method not found — objects likely absent from this firmware (like `oui.*`), so even a privileged sid may not buy them | would be the WAN gateway/DNS/routes/stats truth if the objects existed |
 | `system.info` / `system.board` | **−32002 denied** | OpenWrt identity/loads |
 | `data_repo.weboui.{lan_get,portfwd_get,upnpd_get,dmz_get,dhcp_reservation_get,system_get,loginpwd_set,lan_set,…}` | **−32002 denied** | the box-local settings read/write family |
 | `oui.network.{dhcp_leases,arp_table,get_dns_servers}`, `oui.system.cpu_time`, `oui.ui.crypt/menu` | **−32000 object not found** | advertised by the bundle, not present in this firmware build - the stale-bundle trap strikes again |
@@ -129,7 +130,7 @@ LAN ubus call). ★ = already in production today.
 | WAN IPv4 | cloud `getroutertopology.routerDetailed.wanIpAddr4` **or** box `webinfo.devices.wan` | `Wan.IP` | yes - GFIBER-WANIP slice | +1 cloud or +1 box RPC | both agree (136.56.189.228/20); box lane has no gateway/DNS |
 | WAN IPv6 | cloud `getroutertopology…ipAddr6` **or** box `devices.wan.ipv6-address` | `Wan` has no v6 slot | contract proposal | same call | don't fake it into `Wan.IP` |
 | WAN up/down | box `devices.wan.up` | `Wan` has no bool (MultiWan uplinks do) | yes (contract slot or derive from presence) | same call | portal's "down" = missing address today |
-| Jack link speed (negotiated) | box `network.topology[gw].info.eth2.speed` = 2500 | `FDB.Ports[].Speed` (`EthPort`) | **yes** | +1 box RPC (also covers BSSIDs, see below) | honest "link speed" - the ONT panel's 8 Gbps is plan cap, not the wire |
+| Jack↔router link | **negotiated speed NOT readable**: box `network.topology[gw].info` has no ETHER row for the WAN (radio-only; the old eth2=2500 read was LAN, retired 2026-12-02), `network.interface.dump` denied (−32002, privileged sid needed), and cloud has zero speed/link fields on any RPC (router/ont/device/extender topology sweeps). **Capacity evidence instead:** box `devices.wan.ipv6-address` = /64 delegation ⇒ WAN class ≥2.5G (PD is never granted on 100M/1G-reserved links); cloud `getonttopology` 8/8 plan ⇒ link carries ≥8G; specs (config fact): jack GOXP330C 10GbE WAN port → router GRBE331C 1×10G WAN, chairman-verified physically | `FDB.Ports[].Speed` (`EthPort`) if pushed as labeled spec, or wait for privileged ethtool | **yes** - label plan caps + spec, never a fake negotiation | 0 extra (evidence already in calls we make) | NetPulse row sentence: "10GbE (spec) · 8/8 Gbps plan · PD/64 ⇒ ≥2.5G proven" |
 | Jack panel speeds (plan) | cloud `getonttopology.ontDetailed.maxDownloadSpeed/maxUploadSpeed` | no home (Flash-style free string?) | optional | +1 cloud RPC | near-static; good for a config snapshot, not vitals. **REVISED 2026-12-02: chairman ruling — this IS the headline jack fact ("8 Gbps/8 Gbps", live-verified byte-identical to the portal via `network-mgt/.../getonttopology` + raw-jar cookie header); ship it as a labeled plan-cap fact on the gateway row (t_5e0aa78a). The 10GbE jack↔router attachment is spec/config, not readable as measurement from cloud or anon bus.** |
 | ONT identity (model/serial) | cloud `getonttopology` | `BoardInfo` (per row) | optional - ONT has no row | n/a | cataloged; no fleet row exists for the jack |
 | Firmware version (gateway) | box `webinfo.system.version` **or** cloud `getroutertopology…softwareVersion` | `Board.Release.Version` (pusher sends Model only) | yes | free decode once routertopology is called (cloud) or +1 box RPC | extender versions already ride `extenderDetailed.softwareVersion` (decoded, contract-gap noted) |
