@@ -1,5 +1,25 @@
 # Changelog — gfiber
 
+## 0.6.0
+
+- **Jack misattribution retired (t_5e0aa78a).** The Wi-Fi 7 gateway
+  (GRBE331C fw 1.1.6 + GOXP330C jack) does not expose its WAN interface on
+  the anonymous bus — the single ETHER row is the LAN bridge. The old
+  "exactly one up interface = the fiber jack" heuristic (true on the
+  pre-Wi-Fi-7 router) labelled that LAN port "WAN @ 2.5 Gbps", a claim the
+  chairman's 8276/8501 Mbps router speedtest disproves. The row is now
+  labelled honestly ("LAN bridge", negotiated speed kept), `wan.port` stays
+  an empty unknown, and `WanStatus.Jack` is nil by design.
+- **Fiber Jack panel truth added.** New cloud RPC `getonttopology` (batched
+  with the other portal calls, best-effort) supplies the jack's identity and
+  PLAN caps; the gateway row's port list gains a `fiber-jack` entry
+  ("Fiber Jack · GOXP330C · plan 8/8 Gbps/8 Gbps", up = component GREEN).
+  Plan caps are never presented as a negotiated link — the jack↔router
+  10GbE attachment is spec, not a readable measurement (Speed stays empty;
+  the server-computed summary-card plan field is not forced).
+- Journal: `gfiber: fiber jack panel` line per cycle; `jack` field now reads
+  "link not exposed on anon bus".
+
 ## 0.5.0
 
 - The mesh row-up (atlas batch 2): `network.topology` is now decoded for
