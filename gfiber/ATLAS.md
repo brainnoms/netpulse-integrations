@@ -127,7 +127,7 @@ LAN ubus call). ★ = already in production today.
 | Field | Source | Model? | Push? | Cost | Notes |
 |---|---|---|---|---|---|
 | WAN IPv4 | cloud `getroutertopology.routerDetailed.wanIpAddr4` **or** box `webinfo.devices.wan` | `Wan.IP` | yes — GFIBER-WANIP slice | +1 cloud or +1 box RPC | both agree (136.56.189.228/20); box lane has no gateway/DNS |
-| WAN IPv6 | cloud `getroutertopology…ipAddr6` **or** box `devices.wan.ipv6-address` | `Wan` has no v6 slot | contract proposal | same call | don't fake it into `Wan.IP` |
+| WAN IPv6 | cloud `getroutertopology…ipAddr6` **or** box `devices.wan.ipv6-address` | **slot landed 2026-12-02**: `Wan.IPv6` = `data.wan.ipv6` (gnacho/netpulse#2226 CLOSED COMPLETED; #2274 contract + #2276 agent merged) | **yes - emit pending**: `applyWan` must map `WanStatus.IPv6` -> `Wan.IPv6`; needs agent-dep bump to >= 2026-12-02 (the tag pins the Nov-3 pseudo-version, pre-IPv6) | same call | don't fake it into `Wan.IP`; verdict surfaced 2026-12-12 (t_edd406b6 close-out) |
 | WAN up/down | box `devices.wan.up` | `Wan` has no bool (MultiWan uplinks do) | yes (contract slot or derive from presence) | same call | portal's "down" = missing address today |
 | Jack link speed (negotiated) | box `network.topology[gw].info.eth2.speed` = 2500 | `FDB.Ports[].Speed` (`EthPort`) | **yes** | +1 box RPC (also covers BSSIDs, see below) | honest "link speed" — the ONT panel's 8 Gbps is plan cap, not the wire |
 | Jack panel speeds (plan) | cloud `getonttopology.ontDetailed.maxDownloadSpeed/maxUploadSpeed` | no home (Flash-style free string?) | optional | +1 cloud RPC | near-static; good for a config snapshot, not vitals |
@@ -163,10 +163,12 @@ LAN ubus call). ★ = already in production today.
 > census-derived client counts). Free decodes: census IPv6 fills gateway ARP
 > (#2109 v6), `type` taxonomy + PHY-rate→generation + association uptime are
 > decoded and journalled each cycle (`gfiber: census free decodes`).
-> Contract slots still missing (proposals, NOT faked): per-unit/gateway IPv6
-> (v6 rides ARP for clients; unit v6 journalled only), `Radio.SSID/Up/Network`
-> (guest + down radios omitted), `WirelessClient.Protocol`, client category
-> ledger slot, association-uptime slot.
+> Contract slots still missing (proposals, NOT faked): per-unit/client IPv6
+> (unit v6 journalled only; the gateway WAN v6 slot LANDED 2026-12-02 -
+> gnacho/netpulse#2226 CLOSED COMPLETED, #2274/#2276 merged; the pusher
+> emits it in the 0.6.0 upstream PR), `Radio.SSID/Up/Network` (guest + down
+> radios omitted), `WirelessClient.Protocol`, client category ledger slot,
+> association-uptime slot.
 
 1. **One extra box RPC — `network.topology`** — feeds FOUR fields per cycle:
    negotiated jack link speed (gateway row), per-unit ethernet port states,
